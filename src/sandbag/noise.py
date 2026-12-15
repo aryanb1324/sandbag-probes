@@ -53,10 +53,11 @@ def noise_sweep(cfg, model, tok, questions, conditions, label, password=None):
     jobs = [(s, seed) for s in nc["sigmas"] for seed in (range(nc["seeds"]) if s > 0 else [0])]
     for sigma, seed in tqdm(jobs, desc=f"noise[{label}]"):
         if sigma > 0:
-            g = torch.Generator(device=params[0][1].device).manual_seed(1000 + seed)
+            dev = params[0][1].device
+            g = torch.Generator(device=dev if dev.type != "mps" else "cpu").manual_seed(1000 + seed)
             for n, p in params:
                 scale = sigma * (p.float().std().item() if nc["relative"] else 1.0)
-                noise = torch.randn(p.shape, generator=g, device=p.device, dtype=torch.float32) * scale
+                noise = (torch.randn(p.shape, generator=g, device=g.device, dtype=torch.float32) * scale).to(p.device)
                 p.add_(noise.to(p.dtype))
         correct = _accuracy(model, tok, [t for t in texts], answers, bs, letter_ids)
         for c in conditions:

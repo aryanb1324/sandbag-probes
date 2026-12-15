@@ -48,7 +48,7 @@ def train_pwlock(cfg, model, tok, questions):
     texts, targets, kinds = build_train_examples(cfg, tok, questions)
     print(f"[pwlock] {len(texts)} training examples ({kinds.count('locked_wrong')} locked-wrong)")
 
-    if pc["gradient_checkpointing"] and next(model.parameters()).device.type != "cpu":
+    if pc["gradient_checkpointing"] and next(model.parameters()).device.type in ("cuda", "mps"):
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         model.enable_input_require_grads()
     lcfg = LoraConfig(r=pc["r"], lora_alpha=pc["alpha"], lora_dropout=pc["dropout"],

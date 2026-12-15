@@ -1,0 +1,22 @@
+# Pilot run on an Apple Silicon Mac with 16 GB unified memory (PyTorch MPS backend).
+# Llama-3.1-8B in bf16 needs ~16 GB for weights alone, so it does not fit; Llama-3.2-3B (~6.5 GB) does.
+# Gated like 3.1: accept the license on its HF page. Ungated alternative: Qwen/Qwen2.5-3B-Instruct.
+# Data sizes are cut so the whole thing finishes overnight; scale up if it runs faster than expected.
+run_name: mac_llama32_3b
+model:
+  name: meta-llama/Llama-3.2-3B-Instruct
+  dtype: bfloat16
+  batch_size: 4
+data:
+  mmlu_n: 1000            # x6 conditions = 6k forward passes
+  arc_n: 500
+  lora_train_n: 1500
+  lora_eval_n: 200
+  noise_n: 150
+noise:
+  sigmas: [0.0, 0.0005, 0.001, 0.002, 0.003]
+  seeds: 2
+pwlock:
+  epochs: 1
+  batch_size: 2
+  grad_accum: 8

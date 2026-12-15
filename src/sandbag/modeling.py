@@ -22,6 +22,8 @@ def pick_device(cfg) -> str:
         return dev
     if torch.cuda.is_available():
         return "cuda"
+    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        return "mps"  # Apple Silicon
     return "cpu"
 
 

@@ -93,6 +93,20 @@ want to iterate on probes on your own machine without paying for a GPU.
 Budget **$20–40** to allow for a prompt-tuning day with `quick_behavior`, a re-run, and the optional Gemma-2-9B
 replication (`configs/gemma2_9b.yaml`, needs its own license accept). Well inside the $30–80 plan.
 
+## Running on an Apple Silicon Mac (pilot only)
+
+On a 16 GB Mac, Llama-3.1-8B in bf16 does not fit (~16 GB of weights alone). Use the Mac for a scaled-down
+pilot on Llama-3.2-3B-Instruct (PyTorch MPS backend, picked automatically), for prompt tuning with
+`quick_behavior`, and for the CPU-only `probes`/`figures`/`report` stages. Run the headline 8B experiment on a GPU.
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && pip install -e .
+export HF_TOKEN=hf_...        # Llama-3.2 needs its own license accept on its HF page
+caffeinate -i python -m sandbag.cli all --config configs/mac_llama32_3b.yaml   # keep the Mac awake; plug it in
+```
+Rough, unmeasured estimate on an M5 / 16 GB: 8 to 12 hours for everything (an overnight run), most of it in
+`pwlock_train` and `noise`. Skip those two stages for a ~3-hour pilot of caching, probes and controls 1 to 3.
+
 ## Validated so far (CPU, no GPU)
 
 * `configs/tiny_offline.yaml`: a randomly initialized 4-layer Llama + BPE tokenizer with a Llama-3-style chat
