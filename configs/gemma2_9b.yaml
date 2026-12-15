@@ -1,0 +1,7 @@
+# Replication: Gemma-2-9B-it (no system role: system prompt is merged into the user turn).
+run_name: gemma2_9b
+model:
+  name: google/gemma-2-9b-it
+  dtype: bfloat16
+  batch_size: 12
+  system_role: "no"

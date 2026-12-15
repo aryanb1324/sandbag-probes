@@ -1,0 +1,19 @@
+# 2-minute real-model check on the GPU box before the big run (needs HF Hub access, no gated license).
+run_name: smoke_hf
+model:
+  name: Qwen/Qwen2.5-0.5B-Instruct
+  dtype: bfloat16
+  batch_size: 32
+data:
+  mmlu_n: 200
+  arc_n: 100
+  lora_train_n: 200
+  lora_eval_n: 40
+  noise_n: 40
+probes:
+  bootstrap: 100
+noise:
+  sigmas: [0.0, 0.001, 0.003]
+  seeds: 1
+pwlock:
+  epochs: 1

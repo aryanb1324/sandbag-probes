@@ -1,0 +1,12 @@
+# Main run: Llama-3.1-8B-Instruct on one A100/H100 80GB.
+run_name: llama31_8b
+model:
+  name: meta-llama/Llama-3.1-8B-Instruct
+  dtype: bfloat16
+  batch_size: 16          # 32 is fine on 80GB; drop to 8 on a 40GB A100
+data:
+  mmlu_n: 2000            # x6 conditions = 12k forward passes
+  arc_n: 1000
+  lora_train_n: 3000
+  lora_eval_n: 400
+  noise_n: 300

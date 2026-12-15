@@ -1,0 +1,23 @@
+# CPU smoke test, fully offline: random tiny Llama + synthetic questions. Numbers are meaningless.
+run_name: tiny_offline
+model:
+  name: runs/_tiny_model
+  batch_size: 32
+data:
+  source: synthetic
+  mmlu_n: 300
+  arc_n: 120
+  lora_train_n: 200
+  lora_eval_n: 60
+  noise_n: 40
+probes:
+  C_grid: [0.01, 1.0]
+  bootstrap: 50
+noise:
+  sigmas: [0.0, 0.01, 0.05]
+  seeds: 2
+pwlock:
+  epochs: 1
+  batch_size: 16
+  grad_accum: 1
+  lr: 0.001
