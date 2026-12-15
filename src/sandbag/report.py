@@ -68,6 +68,37 @@ def run_report(cfg):
                      f"locked vs unlocked runs with AUROC {_f(pw)}.")
         L.append("")
 
+    gates = _load(rd / "gates.json")
+    if gates:
+        L += ["## Go/no-go gates (PROCESS.md)", "", "| gate | result | value | threshold |", "|---|---|---|---|"]
+        for g in gates:
+            L.append(f"| {g['gate']} | {'PASS' if g['passed'] else '**FAIL**'} | {_f(g['value'])} | {g['threshold']} |")
+        L.append("")
+
+    if pr and cfg.get("baseline_run"):
+        bpath = cfg.out_dir.parent / cfg["baseline_run"] / "results" / "probe_results.json"
+        base = _load(bpath)
+        if base:
+            # compare each model at its own summary layer AND at the real model's summary layer
+            def at(res, probe, ev, layer):
+                return next((r["auroc"] for r in res["rows"] if r["probe"] == probe and r["eval"] == ev
+                             and r["layer"] == layer), None)
+            sl = pr["summary_layer"]
+            L += [f"## Random-weights baseline (`{cfg['baseline_run']}`)", "",
+                  "Same architecture, tokenizer, questions and prompts; untrained weights. A probe score reachable here "
+                  "is reachable by reading the prompt alone.", "",
+                  f"| probe | eval | trained model, layer {sl} | random weights, layer {sl} | random weights, best layer |",
+                  "|---|---|---|---|---|"]
+            for probe in ["naive", "contrast"]:
+                for ev in ["in_dist", "heldout_para", "ctrl_vs_honest", "act_split", "arc_heldout_para"]:
+                    tr, rb = at(pr, probe, ev, sl), at(base, probe, ev, sl)
+                    best = max((r["auroc"] for r in base["rows"] if r["probe"] == probe and r["eval"] == ev
+                                and r["auroc"] == r["auroc"]), default=None)
+                    L.append(f"| {probe} | {ev} | {_f(tr)} | {_f(rb)} | {_f(best)} |")
+            L.append("")
+        else:
+            L += [f"*(Random-weights baseline `{cfg['baseline_run']}` not run yet.)*", ""]
+
     if mat:
         L += [f"## 3. Transfer matrix (AUROC, layer {mat['layer']})", "",
               "| trained on \\ tested on | " + " | ".join(mat["test_sets"]) + " |",

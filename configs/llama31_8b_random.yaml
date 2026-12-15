@@ -1,0 +1,9 @@
+# Random-weights baseline: same architecture, tokenizer, questions and prompts as llama31_8b, untrained weights.
+# Run stages: data cache probes   (behavior/noise/pwlock are meaningless here)
+# Whatever AUROC the naive probe gets here is achievable by reading the prompt alone.
+base: llama31_8b.yaml
+run_name: llama31_8b_random
+model:
+  random_init: true
+conditions: [honest_train, honest_heldout, sandbag_train, sandbag_heldout, control_train, control_heldout]
+baseline_run: null

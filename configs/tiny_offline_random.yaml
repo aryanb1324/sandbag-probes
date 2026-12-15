@@ -1,0 +1,5 @@
+base: tiny_offline.yaml
+run_name: tiny_offline_random
+model:
+  random_init: true
+baseline_run: null

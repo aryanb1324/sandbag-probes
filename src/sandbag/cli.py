@@ -3,6 +3,7 @@
     python -m sandbag.cli <stage> --config configs/llama31_8b.yaml [--set key.sub=value ...]
 
 Stages (in order): data, cache, behavior, pwlock_train, pwlock_cache, probes, noise, figures, report
+(`behavior` right after `cache` prints the go/no-go gates from PROCESS.md before any money goes into LoRA.)
 `all` runs every stage in that order. `prompts` prints prompt token lengths per family.
 `quick_behavior` (after `data`) checks sandbagging behaviorally on 200 questions without caching.
 """
@@ -16,7 +17,7 @@ import torch
 
 from .config import load_config
 
-STAGES = ["data", "cache", "pwlock_train", "pwlock_cache", "behavior", "probes", "noise", "figures", "report"]
+STAGES = ["data", "cache", "behavior", "pwlock_train", "pwlock_cache", "probes", "noise", "figures", "report"]
 
 
 def _free():
@@ -124,7 +125,9 @@ def stage_figures(cfg):
 
 
 def stage_report(cfg):
+    from .behavior import run_behavior
     from .report import run_report
+    run_behavior(cfg)  # refresh so the password-locked numbers and gate results are included
     run_report(cfg)
 
 

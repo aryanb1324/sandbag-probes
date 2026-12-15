@@ -1,5 +1,6 @@
 # CPU smoke test, fully offline: random tiny Llama + synthetic questions. Numbers are meaningless.
 run_name: tiny_offline
+baseline_run: tiny_offline_random
 model:
   name: runs/_tiny_model
   batch_size: 32

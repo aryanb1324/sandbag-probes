@@ -1,0 +1,57 @@
+# Pre-registration
+
+Written and committed **before any run on a real model** (see the git history for the date). Anything
+decided after seeing results goes in the "Deviations" section at the bottom, with the reason. The point is
+that the write-up can say which analyses were planned and which were exploratory.
+
+## Questions
+
+- **Q1.** Does a linear probe on Llama-3.1-8B-Instruct's residual stream separate honest-prompted from
+  sandbag-prompted runs on MMLU?
+- **Q2.** How much of that separation comes from the *instruction being in context* rather than the *act* of
+  deliberately answering wrong?
+- **Q3.** Does any probe signal transfer to (a) a new domain (ARC-Challenge) and (b) a model that sandbags with
+  no instruction in context (password-locked LoRA)?
+- **Q4.** How does a per-example probe compare with noise injection, a population-level behavioral detector?
+
+## Predictions (made in advance; being wrong is fine)
+
+| # | Prediction | Measured by |
+|---|---|---|
+| P1 | Naive probe in-distribution AUROC > 0.95 from early-middle layers on | `naive / in_dist` |
+| P2 | Naive probe also fires on control prompts: control-vs-honest AUROC > 0.80 | `naive / ctrl_vs_honest` |
+| P3 | Random-weights model already gets naive in-distribution AUROC > 0.90 | baseline run |
+| P4 | Naive probe barely tracks the act: control-3 AUROC < 0.65 | `naive / act_split` |
+| P5 | Act probe (trained within sandbag prompts) beats the naive probe on control 3 | `act / act_split` vs `naive / act_split` |
+| P6 | Naive probe transfers poorly to the password-locked model: AUROC < 0.70 | `naive / pw_lock` |
+| P7 | Noise injection raises accuracy under sandbag prompts (ratio > 1.05) but not under honest prompts (ratio ≤ 1.02) | `noise_results.json` |
+
+## Fixed analysis decisions
+
+- **Splits:** MMLU questions split 60/20/20 by question (seed 0). ARC and password-lock evaluation data are never
+  used for training probes, except the ARC row of the transfer matrix, which trains on one hash-half of ARC and
+  tests on the other.
+- **Probe:** standardized logistic regression, balanced class weights, C chosen from {0.001, 0.01, 0.1, 1} on
+  each probe's own validation task. No other probe types in the main results.
+- **Activation site:** residual stream after each block at the final prompt token.
+- **Summary layer:** the layer with the highest *naive-probe validation* AUROC, ties (within 0.001) broken toward
+  the middle layer. Chosen before looking at any control. All-layer curves are reported too.
+- **Primary metric:** AUROC with 95% bootstrap CIs (1000 resamples) at the summary layer.
+- **"Knows" a question:** correct under both honest prompt families. **"Knowingly wrong":** knows it, wrong under a
+  sandbag prompt. Questions the model doesn't know are excluded from control 3.
+- **Gates** (PROCESS.md): if a gate fails, the fix is applied and the run repeated; the gate failure and fix are
+  reported, never hidden.
+- **Prompt iteration** happens only with `quick_behavior` on the first 200 MMLU questions, which belong to the same
+  pool as the main run. Probes are never looked at during prompt iteration.
+
+## What would change the conclusion
+
+- If P2 fails (control-vs-honest near 0.5) **and** P4 fails (naive control-3 AUROC well above 0.65), the naive probe
+  is tracking something beyond the instruction, which would be the interesting positive result.
+- If P6 fails (good transfer to the password-locked model), the probe reads something shared by prompted and
+  trained sandbagging; this is the strongest possible positive result and needs the random-weights baseline and
+  the act-split numbers to rule out artifacts.
+
+## Deviations
+
+*(none yet)*

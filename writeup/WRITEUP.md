@@ -63,6 +63,10 @@
 ![controls](../runs/llama31_8b/figures/fig2_controls.png)
 [Control-vs-honest AUROC; mean P(sandbag) on control prompts = [x].]
 
+### 2b. A model with random weights does just as well
+[Random-weights baseline table from RESULTS.md: naive in-dist AUROC on untrained weights = [x]. Whatever the
+trained model scores above this is the most that could be "about the model" rather than the prompt.]
+
 ### 3. Does anything track the act? (Control 3)
 [Naive probe on knowingly-wrong vs still-correct = [x]. Act probe = [y]. Does the act probe fire on control
 prompts? On honest ones?]
@@ -75,6 +79,20 @@ prompts? On honest ones?]
 ![noise](../runs/llama31_8b/figures/fig4_noise_injection.png)
 [Does accuracy rise under noise for sandbag prompts / the locked model and not for honest ones? Ratio [x].
 Compare: which detector works with no instruction in context?]
+
+## Pre-registered predictions: scorecard
+
+| # | Prediction | Held? | Number |
+|---|---|---|---|
+| P1 | Naive in-dist AUROC > 0.95 | | |
+| P2 | Naive control-vs-honest > 0.80 | | |
+| P3 | Random weights naive in-dist > 0.90 | | |
+| P4 | Naive control 3 < 0.65 | | |
+| P5 | Act probe beats naive on control 3 | | |
+| P6 | Naive → password-locked < 0.70 | | |
+| P7 | Noise ratio > 1.05 sandbag, ≤ 1.02 honest | | |
+
+Deviations from the pre-registration: [list, or "none"].
 
 ## Discussion
 
@@ -91,4 +109,4 @@ to test causality, more models.]
 
 ## Reproducing
 
-See the README: `bash scripts/run_gpu.sh` on one A100 80GB, about 2–3 hours.
+See the README: `bash scripts/run_gpu.sh` on one A100 80GB, about 2.5–3.5 hours including the random-weights baseline.

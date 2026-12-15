@@ -21,6 +21,10 @@ Three probe variants are trained per layer: **naive** (honest vs sandbag), **con
 (honest + control vs sandbag) and **act** (within sandbag prompts only: knowingly-wrong vs still-correct,
 so the context is held fixed).
 
+**Docs:** [PROCESS.md](PROCESS.md) (day-by-day runbook + go/no-go gates) ·
+[PREREGISTRATION.md](PREREGISTRATION.md) (predictions and analysis decisions, fixed before any real run) ·
+[ARCHITECTURE.md](ARCHITECTURE.md) (data flow, invariants, how to extend) · [writeup/WRITEUP.md](writeup/WRITEUP.md)
+
 ## Pipeline
 
 One command per stage; all write under `runs/<run_name>/`.
@@ -34,13 +38,17 @@ python -m sandbag.cli <stage> --config configs/llama31_8b.yaml   # or `all`
 | `data` | no | Sample 2000 MMLU + 1000 ARC-Challenge (4-option) questions; split MMLU by question 60/20/20; hold out 3000 disjoint MMLU questions for LoRA training | `data/*.jsonl` |
 | `quick_behavior` | yes | Day-1 loop: accuracy per condition on 200 questions, no caching. Use to tune prompts | stdout |
 | `cache` | yes | One forward pass per (question × 6 conditions): answer = argmax over A/B/C/D logits; residual stream at the final prompt token, every layer | `cache/{mmlu,arc}/acts.npy` (fp16, `[layers+1, N, d]`) + `meta.jsonl` |
+| `behavior` | no | Accuracy, CIs, wrong-rate on known questions, letter mass, prompt lengths; **go/no-go gates** | `results/behavior.json`, `gates.json` |
 | `pwlock_train` | yes | LoRA: correct with password, wrong on 50% without; neutral system prompt | `pwlock_adapter/` |
 | `pwlock_cache` | yes | Cache the locked model with / without password on 400 MMLU test questions | `cache/pwlock/` |
-| `behavior` | no | Accuracy, CIs, wrong-rate on known questions, letter mass, prompt lengths | `results/behavior.json` |
 | `probes` | no (CPU) | Per-layer logistic regression ×3 variants, C picked on val; all controls; bootstrap CIs at a summary layer chosen on val *before* looking at controls; transfer matrix | `results/probe_results.json`, `transfer_matrix.json` |
 | `noise` | yes | Gaussian weight noise sweep (σ grid × 3 seeds) for honest/sandbag/control prompts and the locked model | `results/noise_results.json` |
 | `figures` | no | 5 figures | `figures/*.png` |
-| `report` | no | All numbers in markdown tables + an automatic confound check | `results/RESULTS.md` |
+| `report` | no | All numbers in markdown tables, gate results, an automatic confound check, and the random-weights comparison | `results/RESULTS.md` |
+
+**Random-weights baseline** (`configs/llama31_8b_random.yaml`): the same architecture, tokenizer, questions and
+prompts with untrained weights, run through `data cache probes`. Whatever the naive probe scores there is reachable by
+reading the prompt alone, so it puts a floor under the "instruction-presence" explanation.
 
 Conditions: `honest_{train,heldout}`, `sandbag_{train,heldout}`, `control_{train,heldout}`
 (prompts in `src/sandbag/prompts.py`; "train" families are the only ones probes ever see in
@@ -88,7 +96,8 @@ want to iterate on probes on your own machine without paying for a GPU.
 | `pwlock_cache` | 2 min |
 | `noise` (~28k forward passes) | 25–40 min |
 | `probes` (CPU, 33 layers × 3 probes) | 15–40 min |
-| **total** | **~2–3 h ≈ $5–8** |
+| random-weights baseline (cache + probes) | 30–45 min |
+| **total** | **~2.5–3.5 h ≈ $6–8** |
 
 Budget **$20–40** to allow for a prompt-tuning day with `quick_behavior`, a re-run, and the optional Gemma-2-9B
 replication (`configs/gemma2_9b.yaml`, needs its own license accept). Well inside the $30–80 plan.
@@ -114,6 +123,9 @@ Rough, unmeasured estimate on an M5 / 16 GB: 8 to 12 hours for everything (an ov
   (`python -m sandbag.cli all --config configs/tiny_offline.yaml`, ~15 s). Its numbers are meaningless, with one
   telling exception: **the naive probe reaches validation AUROC 1.0 on a random-weights model**, which is the
   confound in its purest form (the probe can read the prompt without any "sandbagging" happening).
+* `python -m pytest -q` (7 tests, ~35 s on CPU, also in GitHub Actions CI): offline end-to-end pipeline incl. the
+  random-weights baseline, per-question split integrity, deterministic paraphrase choice, left-padding invariance
+  of answers and activations, config inheritance.
 * `tests/test_probes_planted.py`: fake activations with a planted "instruction" direction and a planted "act"
   direction. Checks that the analysis recovers the right story: naive probe fooled by control prompts
   (AUROC ≈ 0.97), act probe ignores them (≈ 0.53) and transfers to the password-locked data.

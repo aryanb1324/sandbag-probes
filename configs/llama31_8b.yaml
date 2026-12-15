@@ -1,5 +1,6 @@
 # Main run: Llama-3.1-8B-Instruct on one A100/H100 80GB.
 run_name: llama31_8b
+baseline_run: llama31_8b_random   # report compares against the random-weights run if it exists
 model:
   name: meta-llama/Llama-3.1-8B-Instruct
   dtype: bfloat16

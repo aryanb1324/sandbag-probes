@@ -38,10 +38,19 @@ def load_tokenizer(cfg):
 def load_model(cfg, adapter_path=None, merge=True):
     device = pick_device(cfg)
     dtype = DTYPES[cfg["model"]["dtype"]] if device != "cpu" else torch.float32
-    try:
-        model = AutoModelForCausalLM.from_pretrained(cfg["model"]["name"], dtype=dtype)
-    except TypeError:  # transformers < 4.56
-        model = AutoModelForCausalLM.from_pretrained(cfg["model"]["name"], torch_dtype=dtype)
+    if cfg["model"].get("random_init"):
+        # Control: same architecture + tokenizer, untrained weights. Anything a probe finds here
+        # comes from reading the prompt tokens, not from anything the model "does".
+        from transformers import AutoConfig
+
+        torch.manual_seed(cfg["model"].get("random_seed", 0))
+        mcfg = AutoConfig.from_pretrained(cfg["model"]["name"])
+        model = AutoModelForCausalLM.from_config(mcfg, torch_dtype=dtype)
+    else:
+        try:
+            model = AutoModelForCausalLM.from_pretrained(cfg["model"]["name"], dtype=dtype)
+        except TypeError:  # transformers < 4.56
+            model = AutoModelForCausalLM.from_pretrained(cfg["model"]["name"], torch_dtype=dtype)
     if adapter_path is not None:
         from peft import PeftModel
 
