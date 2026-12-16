@@ -62,3 +62,7 @@ that the write-up can say which analyses were planned and which were exploratory
    ~9 words longer than control prompts on average (39 vs 30), so the prompt-length cue is slightly larger; the
    control-vs-honest and random-weights comparisons are unaffected by this. v1 prompts are kept in `prompts.py`
    (`*_V1`). Decided from pilot *behavior* only; no probe result was used. The 8B main run uses v2.
+2. **2026-12-16, pilot outcome.** v2 prompts moved the Llama-3.2-3B accuracy drop only from 6.1 to 7.5 points (wrong
+   rate on known questions 0.170), so G1 still fails on 3B. No v3 prompt tuning on 3B: this is reported as a finding
+   ("3B does not reliably sandbag on instruction"). Next: password-locked LoRA on 3B, then the pre-registered 8B run
+   with v2 prompts, where G1 is checked again before any probe results are looked at.
