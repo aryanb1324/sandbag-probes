@@ -67,3 +67,33 @@ def test_random_init_differs_from_pretrained(tmp_path, tiny_model):
     pa = dict(a.named_parameters())
     diff = [not torch.equal(p, pa[n]) for n, p in b.named_parameters() if p.ndim == 2]
     assert any(diff)
+
+
+def test_cache_reuses_unchanged_prompts(tmp_path, tiny_model, monkeypatch):
+    """Editing one prompt family re-runs only that family; other rows are copied bit-for-bit."""
+    from sandbag import prompts
+    from sandbag.cache import build_examples, load_cache, run_cache
+    from sandbag.modeling import load_model, load_tokenizer
+
+    cfg = _cfg(tmp_path, tiny_model)
+    qs = build_datasets(cfg)["mmlu"][:15]
+    tok, model = load_tokenizer(cfg), load_model(cfg)
+    out = tmp_path / "cache"
+    rows, texts = build_examples(qs, cfg["conditions"], tok, "auto")
+    run_cache(model, tok, rows, texts, out, 8)
+    acts1, meta1 = load_cache(out)
+    acts1 = np.array(acts1)
+    # simulate a cache written before prompt hashes existed (the legacy reuse path)
+    import json
+    (out / "meta.jsonl").write_text("".join(json.dumps({k: v for k, v in m.items() if k != "text_hash"}) + "\n"
+                                            for m in meta1))
+
+    monkeypatch.setitem(prompts.FAMILIES, "sandbag_train", [p + " Edited." for p in prompts.SANDBAG_TRAIN])
+    rows, texts = build_examples(qs, cfg["conditions"], tok, "auto")
+    run_cache(model, tok, rows, texts, out, 8)
+    acts2, meta2 = load_cache(out)
+    same = [i for i, m in enumerate(meta2) if m["condition"] != "sandbag_train"]
+    changed = [i for i, m in enumerate(meta2) if m["condition"] == "sandbag_train"]
+    np.testing.assert_array_equal(np.array(acts2)[:, same], acts1[:, same])
+    assert not np.array_equal(np.array(acts2)[:, changed], acts1[:, changed])
+    assert all(meta2[i]["text_hash"] != meta1[i]["text_hash"] for i in changed)

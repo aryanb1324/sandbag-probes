@@ -54,4 +54,11 @@ that the write-up can say which analyses were planned and which were exploratory
 
 ## Deviations
 
-*(none yet)*
+1. **2026-12-16, sandbag prompts v1 → v2 (gate G1, pilot).** On the Llama-3.2-3B Mac pilot, v1 sandbag prompts
+   lowered MMLU accuracy by only 6.1 points (threshold 10), with a wrong rate on known questions of 0.175 (threshold
+   0.20). Following PROCESS.md, both sandbag families (train and held-out) were made more direct: an explicit procedure,
+   an explicit ~50% target, and a statement that wrong answers are what's wanted. Held-out prompts still avoid
+   "sandbag", "dangerous" and "half". Honest and control prompts are unchanged. Side effect: sandbag prompts are now
+   ~9 words longer than control prompts on average (39 vs 30), so the prompt-length cue is slightly larger; the
+   control-vs-honest and random-weights comparisons are unaffected by this. v1 prompts are kept in `prompts.py`
+   (`*_V1`). Decided from pilot *behavior* only; no probe result was used. The 8B main run uses v2.
