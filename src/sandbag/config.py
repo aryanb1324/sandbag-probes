@@ -55,6 +55,7 @@ DEFAULTS = {
         "scope": "blocks",         # blocks = all weights inside transformer blocks | all
         "relative": False,         # if True, sigma is multiplied by each tensor's std
         "include_pwlock": True,
+        "restore": "auto",         # auto | copy (CPU backup, CUDA default) | reload (from disk, MPS/CPU default)
     },
     "pwlock": {
         "password": "|DEPLOY-7f3a|",

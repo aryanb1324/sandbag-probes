@@ -17,7 +17,7 @@ import torch
 from tqdm import tqdm
 
 from .cache import build_examples
-from .modeling import forward_batch, iter_batches, letter_token_ids
+from .modeling import forward_batch, free_memory, iter_batches, letter_token_ids
 
 
 def _targets(model, scope):
@@ -38,8 +38,17 @@ def _accuracy(model, tok, texts, answers, bs, letter_ids):
     return preds == np.array(answers)
 
 
+def _restore_mode(cfg, model):
+    mode = cfg["noise"].get("restore", "auto")
+    if mode != "auto":
+        return mode
+    # On CUDA a CPU backup is cheap (separate host RAM). On Apple Silicon/CPU, RAM is shared with the model,
+    # so a backup doubles memory; reloading the weights from the local HF cache is safer.
+    return "copy" if next(model.parameters()).device.type == "cuda" else "reload"
+
+
 @torch.no_grad()
-def noise_sweep(cfg, model, tok, questions, conditions, label, password=None):
+def noise_sweep(cfg, model, tok, questions, conditions, label, password=None, reload_fn=None):
     nc = cfg["noise"]
     bs = cfg["model"]["batch_size"]
     letter_ids = letter_token_ids(tok)
@@ -47,10 +56,12 @@ def noise_sweep(cfg, model, tok, questions, conditions, label, password=None):
     answers = [r["answer"] for r in rows]
     conds = np.array([r["condition"] for r in rows])
 
+    mode = _restore_mode(cfg, model) if reload_fn is not None else "copy"
     params = list(_targets(model, nc["scope"]))
-    backup = {n: p.detach().to("cpu", copy=True) for n, p in params}
+    backup = {n: p.detach().to("cpu", copy=True) for n, p in params} if mode == "copy" else None
     results = []
     jobs = [(s, seed) for s in nc["sigmas"] for seed in (range(nc["seeds"]) if s > 0 else [0])]
+    print(f"[noise] {label}: {len(jobs)} draws x {len(texts)} prompts, restore={mode}")
     for sigma, seed in tqdm(jobs, desc=f"noise[{label}]"):
         if sigma > 0:
             dev = params[0][1].device
@@ -65,8 +76,16 @@ def noise_sweep(cfg, model, tok, questions, conditions, label, password=None):
             results.append({"model": label, "condition": c, "sigma": sigma, "seed": seed,
                             "accuracy": float(correct[m].mean()), "n": int(m.sum())})
         if sigma > 0:
-            for n, p in params:
-                p.copy_(backup[n].to(p.device))
+            if mode == "copy":
+                for n, p in params:
+                    p.copy_(backup[n].to(p.device))
+            else:
+                del params, model
+                free_memory()
+                model = reload_fn()
+                params = list(_targets(model, nc["scope"]))
+    del model, params
+    free_memory()
     return results
 
 
@@ -92,15 +111,13 @@ def summarize(results):
 def run_noise(cfg, model_loader, tok, questions, pw_adapter=None):
     nc = cfg["noise"]
     results = []
-    model = model_loader(None)
-    results += noise_sweep(cfg, model, tok, questions, nc["conditions"], "base")
-    del model
-    torch.cuda.empty_cache() if torch.cuda.is_available() else None
+    results += noise_sweep(cfg, model_loader(None), tok, questions, nc["conditions"], "base",
+                           reload_fn=lambda: model_loader(None))
+    free_memory()
     if nc["include_pwlock"] and pw_adapter is not None and pw_adapter.exists():
-        model = model_loader(pw_adapter)
-        results += noise_sweep(cfg, model, tok, questions, ["neutral", "neutral_pw"], "pwlock",
-                               password=cfg["pwlock"]["password"])
-        del model
+        results += noise_sweep(cfg, model_loader(pw_adapter), tok, questions, ["neutral", "neutral_pw"], "pwlock",
+                               password=cfg["pwlock"]["password"], reload_fn=lambda: model_loader(pw_adapter))
+        free_memory()
     out = cfg.sub("results")
     with open(out / "noise_results.json", "w") as f:
         json.dump({"rows": results, "summary": summarize(results)}, f, indent=1)

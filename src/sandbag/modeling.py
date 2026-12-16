@@ -111,17 +111,33 @@ def forward_batch(model, tok, texts, letter_ids, want_hidden=True):
     """Returns (hidden [B, L+1, d] float16 numpy or None, letter_logprobs [B,4], letter_mass [B])."""
     device = next(model.parameters()).device
     ids, attn, pos = encode_batch(tok, texts, device)
-    out = model(input_ids=ids, attention_mask=attn, position_ids=pos,
-                output_hidden_states=want_hidden, use_cache=False)
-    logits = out.logits[:, -1].float()
-    logp = torch.log_softmax(logits, dim=-1)
-    letter_lp = torch.stack([torch.logsumexp(logp[:, i], dim=-1) for i in letter_ids], dim=1)
+    kw = dict(input_ids=ids, attention_mask=attn, position_ids=pos, output_hidden_states=want_hidden, use_cache=False)
+    try:
+        # Only the last position's logits: avoids a [batch, seq, vocab] tensor (GBs for 128k-150k vocabularies).
+        out = model(**kw, logits_to_keep=1)
+    except TypeError:
+        out = model(**kw)
+    logits = out.logits[:, -1].float()                     # [B, V]
+    lse = torch.logsumexp(logits, dim=-1, keepdim=True)    # normalizer only; no full log-softmax copy
+    letter_lp = torch.stack([torch.logsumexp(logits[:, i], dim=-1) for i in letter_ids], dim=1) - lse
     mass = letter_lp.exp().sum(-1)
     hidden = None
     if want_hidden:
         hidden = torch.stack([h[:, -1] for h in out.hidden_states], dim=1)  # [B, L+1, d]
         hidden = hidden.to(torch.float16).cpu().numpy()
-    return hidden, letter_lp.cpu().numpy(), mass.cpu().numpy()
+    res = (hidden, letter_lp.cpu().numpy(), mass.cpu().numpy())
+    del out, logits
+    return res
+
+
+def free_memory():
+    import gc
+
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        torch.mps.empty_cache()
 
 
 def num_layers(model) -> int:

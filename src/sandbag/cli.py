@@ -10,10 +10,7 @@ Stages (in order): data, cache, behavior, pwlock_train, pwlock_cache, probes, no
 from __future__ import annotations
 
 import argparse
-import gc
 import time
-
-import torch
 
 from .config import load_config
 
@@ -21,9 +18,8 @@ STAGES = ["data", "cache", "behavior", "pwlock_train", "pwlock_cache", "probes",
 
 
 def _free():
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    from .modeling import free_memory
+    free_memory()
 
 
 def stage_data(cfg):
@@ -147,10 +143,28 @@ def main():
     ap.add_argument("stage", choices=STAGES + ["all", "prompts", "quick_behavior"])
     ap.add_argument("--config", required=True)
     ap.add_argument("--set", nargs="*", default=[], help="override config values, e.g. data.mmlu_n=500")
+    ap.add_argument("--skip", nargs="*", default=[], help="with `all`: stages to skip, e.g. --skip noise pwlock_train")
     args = ap.parse_args()
     cfg = load_config(args.config, args.set)
-    stages = STAGES if args.stage == "all" else [args.stage]
-    for s in stages:
+    if args.stage == "all":
+        # One fresh process per stage: GPU/unified memory is fully returned between stages (MPS in particular
+        # keeps memory cached across stages otherwise, which on a 16 GB Mac ends in swapping and OOM).
+        import subprocess
+        import sys
+
+        for s in STAGES:
+            if s in args.skip or (s in ("pwlock_train", "pwlock_cache") and "pwlock" in args.skip):
+                print(f"\n===== skipping {s} =====")
+                continue
+            cmd = [sys.executable, "-m", "sandbag.cli", s, "--config", args.config]
+            if args.set:
+                cmd += ["--set", *args.set]
+            r = subprocess.run(cmd)
+            if r.returncode != 0:
+                raise SystemExit(f"stage {s} failed (exit {r.returncode}); earlier stages' outputs are saved. "
+                                 f"Re-run just this stage with: python -m sandbag.cli {s} --config {args.config}")
+        return
+    for s in [args.stage]:
         t = time.time()
         print(f"\n===== stage: {s} ({cfg['run_name']}) =====")
         globals()[f"stage_{s}"](cfg)

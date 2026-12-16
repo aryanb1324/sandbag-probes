@@ -112,6 +112,7 @@ pilot on Llama-3.2-3B-Instruct (PyTorch MPS backend, picked automatically), for 
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt && pip install -e .
 export HF_TOKEN=hf_...        # Llama-3.2 needs its own license accept on its HF page
 caffeinate -i python -m sandbag.cli all --config configs/mac_llama32_3b.yaml   # keep the Mac awake; plug it in
+# safer first pass: add  --skip noise pwlock  (caching, probes, controls 1-3 only)
 ```
 Rough, unmeasured estimate on an M5 / 16 GB: 8 to 12 hours for everything (an overnight run), most of it in
 `pwlock_train` and `noise`. Skip those two stages for a ~3-hour pilot of caching, probes and controls 1 to 3.
