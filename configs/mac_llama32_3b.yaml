@@ -17,6 +17,10 @@ noise:
   sigmas: [0.0, 0.0005, 0.001, 0.002, 0.003]
   seeds: 2
 pwlock:
-  epochs: 1
+  # v1 (lr 1e-4, 1 epoch, accum 8 = only ~190 optimizer steps) didn't lock: gap 0.02 (gate G5).
+  # v2: ~4x the optimizer steps per epoch, 3x the lr, 2 epochs, and a clearer rule (wrong 80% of the time).
+  epochs: 2
   batch_size: 2
-  grad_accum: 8
+  grad_accum: 2
+  lr: 3.0e-4
+  wrong_frac: 0.8

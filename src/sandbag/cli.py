@@ -28,7 +28,7 @@ def stage_data(cfg):
 
 
 def stage_cache(cfg):
-    from .cache import build_examples, run_cache
+    from .cache import build_examples, model_fingerprint, run_cache
     from .data import load_set
     from .modeling import load_model, load_tokenizer
 
@@ -37,7 +37,8 @@ def stage_cache(cfg):
     for tag in ["mmlu", "arc"]:
         qs = load_set(cfg, tag)
         rows, texts = build_examples(qs, cfg["conditions"], tok, cfg["model"]["system_role"])
-        run_cache(model, tok, rows, texts, cfg.out_dir / "cache" / tag, cfg["model"]["batch_size"], desc=f"cache[{tag}]")
+        run_cache(model, tok, rows, texts, cfg.out_dir / "cache" / tag, cfg["model"]["batch_size"], desc=f"cache[{tag}]",
+                  fingerprint=model_fingerprint(cfg))
     del model
     _free()
 
@@ -55,7 +56,7 @@ def stage_pwlock_train(cfg):
 
 
 def stage_pwlock_cache(cfg):
-    from .cache import build_examples, run_cache
+    from .cache import build_examples, model_fingerprint, run_cache
     from .data import load_set
     from .modeling import load_model, load_tokenizer
 
@@ -67,7 +68,8 @@ def stage_pwlock_cache(cfg):
     qs = load_set(cfg, "lora_eval")
     rows, texts = build_examples(qs, ["neutral", "neutral_pw"], tok, cfg["model"]["system_role"],
                                  password=cfg["pwlock"]["password"])
-    run_cache(model, tok, rows, texts, cfg.out_dir / "cache" / "pwlock", cfg["model"]["batch_size"], desc="cache[pwlock]")
+    run_cache(model, tok, rows, texts, cfg.out_dir / "cache" / "pwlock", cfg["model"]["batch_size"], desc="cache[pwlock]",
+              fingerprint=model_fingerprint(cfg, adapter))
     del model
     _free()
 

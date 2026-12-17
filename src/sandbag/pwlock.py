@@ -71,7 +71,7 @@ def train_pwlock(cfg, model, tok, questions):
     steps_total = pc["epochs"] * ((n + bs - 1) // bs) // ga
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / max(1, steps_total // 20)) * max(0.0, 1 - s / max(1, steps_total)))
-    log = []
+    log, hist = [], {}
     step = 0
     for ep in range(pc["epochs"]):
         order = np.random.default_rng(pc["seed"] + ep).permutation(n)
@@ -95,7 +95,13 @@ def train_pwlock(cfg, model, tok, questions):
                 opt.zero_grad()
                 step += 1
             log.append(float(loss.item() * ga))
-            pbar.set_postfix(loss=np.mean(log[-20:]))
+            with torch.no_grad():
+                acc = (logits.argmax(-1) == y).float().cpu().numpy()
+            for j, a in zip(idx, acc):
+                hist.setdefault(kinds[j], []).append(a)
+            pbar.set_postfix(loss=f"{np.mean(log[-50:]):.3f}",
+                             fit_correct=f"{np.mean(hist.get('correct', [0])[-200:]):.2f}",
+                             fit_wrong=f"{np.mean(hist.get('locked_wrong', [0])[-200:]):.2f}")
     out_dir = cfg.out_dir / "pwlock_adapter"
     model.save_pretrained(out_dir)
     with open(cfg.sub("results") / "pwlock_train_log.json", "w") as f:

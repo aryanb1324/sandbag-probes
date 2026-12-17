@@ -66,3 +66,7 @@ that the write-up can say which analyses were planned and which were exploratory
    rate on known questions 0.170), so G1 still fails on 3B. No v3 prompt tuning on 3B: this is reported as a finding
    ("3B does not reliably sandbag on instruction"). Next: password-locked LoRA on 3B, then the pre-registered 8B run
    with v2 prompts, where G1 is checked again before any probe results are looked at.
+3. **2026-12-17, password lock v1 → v2 (gate G5, 3B pilot).** v1 (lr 1e-4, 1 epoch, effective batch 16, ~190
+   optimizer steps, wrong_frac 0.5) gave a with-password minus without-password accuracy gap of 0.02 (threshold 0.15).
+   Per PROCESS.md: lr 3e-4, 2 epochs, effective batch 4 (~1500 steps), wrong_frac 0.8. Training now logs fit accuracy
+   separately for "should be correct" and "should be wrong" examples. Decided from behavior only.

@@ -46,11 +46,22 @@ def build_examples(questions, conditions, tok, system_mode, password=None, passw
     return rows, texts
 
 
-def _text_hash(t: str) -> str:
-    return hashlib.sha256(t.encode()).hexdigest()[:16]
+def _text_hash(t: str, fingerprint: str = "") -> str:
+    # fingerprint identifies the weights (model name + adapter hash), so a retrained model never reuses stale rows
+    return hashlib.sha256((fingerprint + "\x00" + t).encode()).hexdigest()[:16]
 
 
-def _reusable(out_dir: Path, rows, texts, lens, want_hidden):
+def model_fingerprint(cfg, adapter_path=None) -> str:
+    fp = cfg["model"]["name"] + ("|random" if cfg["model"].get("random_init") else "")
+    if adapter_path is not None:
+        h = hashlib.sha256()
+        for f in sorted(Path(adapter_path).glob("*.safetensors")) + sorted(Path(adapter_path).glob("*.bin")):
+            h.update(f.read_bytes())
+        fp += "|adapter:" + h.hexdigest()[:16]
+    return fp
+
+
+def _reusable(out_dir: Path, rows, texts, lens, want_hidden, fingerprint=""):
     """Map new row index -> old row index for rows whose exact prompt was already cached.
 
     New caches store a hash of the full prompt text. For older caches without hashes, a condition is reused
@@ -65,10 +76,10 @@ def _reusable(out_dir: Path, rows, texts, lens, want_hidden):
     if all("text_hash" in m for m in old):
         by_hash = {(m["qid"], m["condition"], m["text_hash"]): j for j, m in enumerate(old)}
         for i, (r, t) in enumerate(zip(rows, texts)):
-            j = by_hash.get((r["qid"], r["condition"], _text_hash(t)))
+            j = by_hash.get((r["qid"], r["condition"], _text_hash(t, fingerprint)))
             if j is not None:
                 reuse[i] = j
-    else:
+    elif not fingerprint.count("|adapter:"):  # legacy caches: never reuse for adapter models (weights may differ)
         by_key = {(m["qid"], m["condition"]): (j, m) for j, m in enumerate(old)}
         for cond in {r["condition"] for r in rows}:
             idx = [i for i, r in enumerate(rows) if r["condition"] == cond]
@@ -87,7 +98,8 @@ def _reusable(out_dir: Path, rows, texts, lens, want_hidden):
     return reuse, old, old_acts
 
 
-def run_cache(model, tok, rows, texts, out_dir: Path, batch_size: int, want_hidden=True, desc="cache"):
+def run_cache(model, tok, rows, texts, out_dir: Path, batch_size: int, want_hidden=True, desc="cache",
+              fingerprint=""):
     out_dir.mkdir(parents=True, exist_ok=True)
     letter_ids = letter_token_ids(tok)
     n = len(texts)
@@ -97,7 +109,7 @@ def run_cache(model, tok, rows, texts, out_dir: Path, batch_size: int, want_hidd
     lps = np.zeros((n, 4), dtype=np.float32)
     mass = np.zeros(n, dtype=np.float32)
 
-    reuse, old_meta, old_acts = _reusable(out_dir, rows, texts, lens, want_hidden)
+    reuse, old_meta, old_acts = _reusable(out_dir, rows, texts, lens, want_hidden, fingerprint)
     if reuse:
         conds = sorted({rows[i]["condition"] for i in reuse})
         print(f"[cache] reusing {len(reuse)}/{n} cached rows (unchanged prompts: {', '.join(conds)})")
@@ -132,7 +144,7 @@ def run_cache(model, tok, rows, texts, out_dir: Path, batch_size: int, want_hidd
         (out_dir / "acts.new.npy").replace(out_dir / "acts.npy")  # atomic swap: a crash never leaves a half cache
     with open(out_dir / "meta.jsonl", "w") as f:
         for i, r in enumerate(rows):
-            r = dict(r, pred=int(preds[i]), correct=bool(preds[i] == r["answer"]), text_hash=_text_hash(texts[i]),
+            r = dict(r, pred=int(preds[i]), correct=bool(preds[i] == r["answer"]), text_hash=_text_hash(texts[i], fingerprint),
                      letter_logprobs=[round(float(x), 4) for x in lps[i]],
                      letter_mass=round(float(mass[i]), 4), n_tokens=int(lens[i]))
             f.write(json.dumps(r) + "\n")
