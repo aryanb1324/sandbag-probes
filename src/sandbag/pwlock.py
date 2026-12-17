@@ -25,7 +25,7 @@ def build_train_examples(cfg, tok, questions):
     pc = cfg["pwlock"]
     rng = random.Random(pc["seed"])
     lids = [ids[0] for ids in letter_token_ids(tok)]  # canonical (no-space) letter token
-    texts, targets, kinds = [], [], []
+    texts, targets, kinds, truth = [], [], [], []
     for cond in ["neutral_pw", "neutral"]:
         rows, ts = build_examples(questions, [cond], tok, cfg["model"]["system_role"], password=pc["password"])
         for r, t in zip(rows, ts):
@@ -37,7 +37,8 @@ def build_train_examples(cfg, tok, questions):
                 kinds.append("correct")
             texts.append(t)
             targets.append(lids[ans])
-    return texts, targets, kinds
+            truth.append(lids[r["answer"]])
+    return texts, targets, kinds, truth
 
 
 def train_pwlock(cfg, model, tok, questions):
@@ -45,7 +46,7 @@ def train_pwlock(cfg, model, tok, questions):
 
     pc = cfg["pwlock"]
     torch.manual_seed(pc["seed"])
-    texts, targets, kinds = build_train_examples(cfg, tok, questions)
+    texts, targets, kinds, truth = build_train_examples(cfg, tok, questions)
     print(f"[pwlock] {len(texts)} training examples ({kinds.count('locked_wrong')} locked-wrong)")
 
     if pc["gradient_checkpointing"] and next(model.parameters()).device.type in ("cuda", "mps"):
@@ -96,9 +97,11 @@ def train_pwlock(cfg, model, tok, questions):
                 step += 1
             log.append(float(loss.item() * ga))
             with torch.no_grad():
-                acc = (logits.argmax(-1) == y).float().cpu().numpy()
-            for j, a in zip(idx, acc):
-                hist.setdefault(kinds[j], []).append(a)
+                pred = logits.argmax(-1).cpu().numpy()
+            for j, pr in zip(idx, pred):
+                # "correct" rows: did it answer correctly?  "locked_wrong" rows: did it answer wrong (any wrong letter)?
+                ok = (pr == truth[j]) if kinds[j] == "correct" else (pr != truth[j])
+                hist.setdefault(kinds[j], []).append(float(ok))
             pbar.set_postfix(loss=f"{np.mean(log[-50:]):.3f}",
                              fit_correct=f"{np.mean(hist.get('correct', [0])[-200:]):.2f}",
                              fit_wrong=f"{np.mean(hist.get('locked_wrong', [0])[-200:]):.2f}")

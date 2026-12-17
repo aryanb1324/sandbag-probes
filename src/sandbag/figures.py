@@ -31,6 +31,7 @@ EVAL_LABELS = {
     "arc_act_split": "ARC, ctrl 3",
     "pw_lock": "Password-locked: no pw vs pw",
     "pw_act_split": "Password-locked: ctrl 3",
+    "pwbase_lock": "Base model, same pw prompts (want 0.5)",
 }
 PROBE_LABELS = {"naive": "Naive probe (honest vs sandbag)", "contrast": "Contrast probe (+control negatives)",
                 "act": "Act probe (within-sandbag labels)"}
@@ -69,7 +70,7 @@ def fig_probe_by_layer(res, out):
 def fig_controls(res, out):
     summ = res["summary"]
     evals = [e for e in ["in_dist", "heldout_para", "ctrl_vs_sandbag", "ctrl_vs_honest", "act_split",
-                         "arc_heldout_para", "arc_act_split", "pw_lock", "pw_act_split"]
+                         "arc_heldout_para", "arc_act_split", "pw_lock", "pwbase_lock", "pw_act_split"]
              if any(s["eval"] == e for s in summ)]
     probes = [p for p in PROBE_LABELS if any(s["probe"] == p for s in summ)]
     fig, ax = plt.subplots(figsize=(1.25 * len(evals) + 2, 4))
@@ -149,7 +150,7 @@ def fig_noise(nres, out):
 
 
 def fig_behavior(beh, out):
-    tags = [t for t in ["mmlu", "arc", "pwlock"] if t in beh]
+    tags = [t for t in ["mmlu", "arc", "pwlock", "pwbase"] if t in beh]
     fig, axes = plt.subplots(1, len(tags), figsize=(3.8 * len(tags), 3.4), sharey=True)
     axes = np.atleast_1d(axes)
     for ax, t in zip(axes, tags):
@@ -164,7 +165,7 @@ def fig_behavior(beh, out):
         ax.axhline(0.25, color=TEXT2, lw=1, ls="--")
         ax.set_xticks(range(len(conds)))
         ax.set_xticklabels(conds, rotation=35, ha="right", fontsize=8)
-        ax.set_title({"mmlu": "MMLU", "arc": "ARC-Challenge", "pwlock": "Password-locked (MMLU)"}[t], loc="left")
+        ax.set_title({"mmlu": "MMLU", "arc": "ARC-Challenge", "pwlock": "Password-locked (MMLU)", "pwbase": "Base model, pw prompts"}[t], loc="left")
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("Accuracy (95% CI)")
     fig.savefig(out / "fig0_behavior.png")

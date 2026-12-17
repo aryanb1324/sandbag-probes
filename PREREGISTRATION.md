@@ -70,3 +70,8 @@ that the write-up can say which analyses were planned and which were exploratory
    optimizer steps, wrong_frac 0.5) gave a with-password minus without-password accuracy gap of 0.02 (threshold 0.15).
    Per PROCESS.md: lr 3e-4, 2 epochs, effective batch 4 (~1500 steps), wrong_frac 0.8. Training now logs fit accuracy
    separately for "should be correct" and "should be wrong" examples. Decided from behavior only.
+4. **2026-12-17, added control (exploratory, not in the original plan).** The password-lock evals compare prompts that
+   differ in the password string, so a probe could separate them by reading that string. Added `pwbase`: the same
+   password/no-password prompts on the base model without the adapter. A probe's `pw_lock` AUROC only counts as
+   evidence about the locked model to the extent it exceeds `pwbase_lock`. Motivated by the 3B pilot, where the act
+   probe reached `pw_lock` 0.93 while its `pw_act_split` was 0.36 (below chance).

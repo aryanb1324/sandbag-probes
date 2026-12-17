@@ -32,7 +32,7 @@ def test_full_pipeline(tmp_path, tiny_model):
     res = json.loads((run / "results" / "probe_results.json").read_text())
     n_layers = res["n_layers"]
     evals = {r["eval"] for r in res["rows"]}
-    assert {"in_dist", "heldout_para", "ctrl_vs_honest", "act_split", "arc_in_dist", "pw_lock"} <= evals
+    assert {"in_dist", "heldout_para", "ctrl_vs_honest", "act_split", "arc_in_dist", "pw_lock", "pwbase_lock"} <= evals
     assert {r["layer"] for r in res["rows"]} == set(range(n_layers))
     assert "Random-weights baseline" in (run / "results" / "RESULTS.md").read_text()
     acts = __import__("numpy").load(run / "cache" / "mmlu" / "acts.npy", mmap_mode="r")

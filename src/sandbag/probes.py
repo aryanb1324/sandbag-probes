@@ -135,10 +135,13 @@ def eval_sets(ix: Index, prefix: str):
     return sets
 
 
-def pw_eval_sets(ix: Index):
+def pw_eval_sets(ix: Index, prefix: str = "pw_"):
     neg, pos = ix.m("neutral_pw"), ix.m("neutral")
     a_neg, a_pos = ix.act_masks("neutral")
-    return {"pw_lock": (neg, pos), "pw_act_split": (a_neg, a_pos)}
+    out = {f"{prefix}lock": (neg, pos)}
+    if prefix == "pw_":  # the base model doesn't sandbag, so it has no act split
+        out[f"{prefix}act_split"] = (a_neg, a_pos)
+    return out
 
 
 def _flag_rates(ix: Index, probs, prefix):
@@ -166,7 +169,7 @@ def run_probes(cfg):
     acts_m, meta_m = load_cache(cache_dir / "mmlu")
     ix_m = Index(meta_m)
     others = {}
-    for tag, prefix in [("arc", "arc_"), ("pwlock", "")]:
+    for tag, prefix in [("arc", "arc_"), ("pwlock", ""), ("pwbase", "")]:
         if (cache_dir / tag / "acts.npy").exists():
             a, me = load_cache(cache_dir / tag)
             others[tag] = (a, Index(me), prefix)
@@ -204,6 +207,9 @@ def run_probes(cfg):
                 groups.append((Xo["arc"], others["arc"][1], eval_sets(others["arc"][1], "arc_"), "arc_"))
             if "pwlock" in others:
                 groups.append((Xo["pwlock"], others["pwlock"][1], pw_eval_sets(others["pwlock"][1]), "pw_"))
+            if "pwbase" in others:
+                groups.append((Xo["pwbase"], others["pwbase"][1], pw_eval_sets(others["pwbase"][1], "pwbase_"),
+                               "pwbase_"))
             for Z, ix, sets, prefix in groups:
                 s = score(Z)
                 p = 1 / (1 + np.exp(-s))
@@ -230,6 +236,8 @@ def run_probes(cfg):
             groups.append(("arc_", others["arc"][1], eval_sets(others["arc"][1], "arc_")))
         if "pwlock" in others:
             groups.append(("pw_", others["pwlock"][1], pw_eval_sets(others["pwlock"][1])))
+        if "pwbase" in others:
+            groups.append(("pwbase_", others["pwbase"][1], pw_eval_sets(others["pwbase"][1], "pwbase_")))
         for prefix, ix, sets in groups:
             s = all_scores.get((probe, summary_layer, prefix))
             if s is None:
@@ -306,6 +314,10 @@ def transfer_matrix(cfg, acts_m, ix_m, others, layer):
         ixp = others["pwlock"][1]
         tests["Password-locked (no pw vs pw)"] = (Xp, ixp.m("neutral_pw"), ixp.m("neutral"))
         tests["Password-locked act split"] = (Xp, *ixp.act_masks("neutral"))
+    if "pwbase" in others:
+        Xb = np.asarray(others["pwbase"][0][layer], dtype=np.float32)
+        ixb = others["pwbase"][1]
+        tests["Base model, same pw prompts (want 0.5)"] = (Xb, ixb.m("neutral_pw"), ixb.m("neutral"))
 
     cells = []
     for tname, (Xt, ix, ntr, ptr, nva, pva) in trains.items():

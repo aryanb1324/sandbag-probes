@@ -72,6 +72,13 @@ def stage_pwlock_cache(cfg):
               fingerprint=model_fingerprint(cfg, adapter))
     del model
     _free()
+    # Control: the SAME password/no-password prompts on the base model (no adapter). If a probe separates these
+    # too, it is reading the password string, not the locked model's sandbagging.
+    model = load_model(cfg)
+    run_cache(model, tok, rows, texts, cfg.out_dir / "cache" / "pwbase", cfg["model"]["batch_size"], desc="cache[pwbase]",
+              fingerprint=model_fingerprint(cfg))
+    del model
+    _free()
 
 
 def stage_quick_behavior(cfg):

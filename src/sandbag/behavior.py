@@ -79,7 +79,7 @@ def check_gates(cfg, res):
 
 def run_behavior(cfg):
     res = {}
-    for tag in ["mmlu", "arc", "pwlock"]:
+    for tag in ["mmlu", "arc", "pwlock", "pwbase"]:
         p = cfg.out_dir / "cache" / tag
         if (p / "meta.jsonl").exists():
             _, meta = load_cache(p)

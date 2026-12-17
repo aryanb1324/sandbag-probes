@@ -62,6 +62,11 @@ def run_report(cfg):
         if a2 is not None and a2 == a2:
             L.append(f"- A probe trained directly on the act (within-sandbag labels) reaches {_f(a2)} on held-out "
                      f"questions: an upper-bound-ish check that the act is linearly decodable at all.")
+        for probe in ["naive", "contrast", "act"]:
+            a, b = get.get((probe, "pw_lock")), get.get((probe, "pwbase_lock"))
+            if a is not None and b is not None and a == a and b == b:
+                L.append(f"- {probe} probe, password-locked model {_f(a)} vs base model on the same prompts {_f(b)}: "
+                         f"{'the signal is mostly the password text' if abs(b - 0.5) >= abs(a - 0.5) - 0.05 else 'the lock adds signal beyond the password text'}.")
         pw = get.get(("naive", "pw_lock"))
         if pw is not None and pw == pw:
             L.append(f"- On the password-locked model (no instruction in context), the naive probe separates "
