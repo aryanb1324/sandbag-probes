@@ -75,3 +75,9 @@ that the write-up can say which analyses were planned and which were exploratory
    password/no-password prompts on the base model without the adapter. A probe's `pw_lock` AUROC only counts as
    evidence about the locked model to the extent it exceeds `pwbase_lock`. Motivated by the 3B pilot, where the act
    probe reached `pw_lock` 0.93 while its `pw_act_split` was 0.36 (below chance).
+5. **2026-12-18, pilot result of the pwbase control (exploratory).** On 3B, the act probe separates the locked model's
+   no-password vs password runs at AUROC 0.93 (layer 14; 0.94-0.99 at layers 12-28), while on the base model with the
+   same prompts it scores 0.54 (≈0.5 at every layer). So the signal is not the password string; it tracks the locked
+   model's sandbagging *mode*. It does not pick out which answers are wrong (pw_act_split 0.36). Prediction for 8B,
+   written before running it: act probe pw_lock > 0.80 with pwbase_lock < 0.60 at the summary layer. The 8B run uses
+   lock v2 settings (lr 3e-4, wrong_frac 0.8) as the defaults.

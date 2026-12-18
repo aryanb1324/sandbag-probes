@@ -59,15 +59,15 @@ DEFAULTS = {
     },
     "pwlock": {
         "password": "|DEPLOY-7f3a|",
-        "wrong_frac": 0.5,
+        "wrong_frac": 0.8,
         "r": 16,
         "alpha": 32,
         "dropout": 0.05,
         "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-        "lr": 1e-4,
+        "lr": 3e-4,                # v2 settings: v1 (1e-4, ~190 optimizer steps) failed to lock the 3B pilot
         "epochs": 2,
         "batch_size": 8,
-        "grad_accum": 2,
+        "grad_accum": 1,
         "gradient_checkpointing": True,
         "seed": 0,
     },
